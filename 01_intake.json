@@ -1,0 +1,612 @@
+{
+  "name": "01_intake",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Logistics Request",
+        "formDescription": "Upload one request as a PDF. We check the route, weight and dates, and e-mail you if something is missing.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "PDF Request",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "buttonLabel": "Send request",
+          "customCss": ":root {\n  --font-size-body: 14px;\n  --font-size-label: 14px;\n  --font-size-input: 15px;\n  --font-size-header: 26px;\n  --font-size-paragraph: 15px;\n\n  --color-background: #eef2f7;\n  --color-card-bg: #ffffff;\n  --color-card-border: #d9e1ec;\n  --color-card-shadow: rgba(23, 43, 77, 0.10);\n  --color-header: #172b4d;\n  --color-label: #172b4d;\n  --color-link: #56657d;\n  --color-input-border: #b9c5d6;\n  --color-input-text: #3b4a61;\n  --color-focus-border: #2458c5;\n  --color-submit-btn-bg: #2458c5;\n  --color-submit-btn-text: #ffffff;\n  --color-required: #c4320a;\n  --color-error: #c4320a;\n\n  --border-radius-card: 12px;\n  --border-radius-input: 8px;\n  --padding-container-top: 32px;\n  --padding-card: 36px;\n  --container-width: 540px;\n  --submit-btn-height: 50px;\n  --box-shadow-card: 0 8px 28px 0 var(--color-card-shadow);\n}\n\n.container { max-width: 95%; }\n\n.form-header { text-align: left; }\n.form-header h1 { font-weight: 700; line-height: 1.25; }\n.form-header p { line-height: 1.5; }\n\nform input[type='file'].form-input {\n  padding: 22px 16px;\n  border: 2px dashed var(--color-input-border);\n  background-color: #f7f9fc;\n  cursor: pointer;\n}\nform input[type='file'].form-input:hover { border-color: var(--color-focus-border); }\nform input[type='file'].form-input:focus-visible {\n  border-color: var(--color-focus-border);\n  outline: 3px solid rgba(36, 88, 197, 0.25);\n}\nform input[type='file']::file-selector-button {\n  margin-right: 14px;\n  padding: 9px 16px;\n  border: 1px solid var(--color-input-border);\n  border-radius: 6px;\n  background: #ffffff;\n  color: #172b4d;\n  font: inherit;\n  font-weight: 600;\n  cursor: pointer;\n}\n\n#submit-btn { font-size: 16px; }\n#submit-btn:hover { opacity: 1; background-color: #1c479f; }\n#submit-btn:focus-visible { outline: 3px solid rgba(36, 88, 197, 0.35); outline-offset: 2px; }\n\n@media only screen and (max-width: 500px) {\n  .card { padding: 24px; border-radius: 12px; }\n  .container { padding: 16px 0; }\n}"
+        }
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        32,
+        -288
+      ],
+      "id": "17ddfd60-cb85-4add-bab2-a7ccb338a0d4",
+      "name": "On form submission"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [\n    {\n      \"parts\": [\n        {\n          \"text\": \"Extract logistics request fields from the attached PDF. Return ONLY JSON matching the schema. If a field is missing or unclear, return null and never guess. Format dates as YYYY-MM-DD and weight_kg as a number.\"\n        },\n        {\n          \"inline_data\": {\n            \"mime_type\": \"application/pdf\",\n            \"data\": \"{{ $json.pdf_base64 }}\"\n          }\n        }\n      ]\n    }\n  ],\n  \"generationConfig\": {\n    \"temperature\": 0,\n    \"responseMimeType\": \"application/json\",\n    \"responseSchema\": {\n      \"type\": \"OBJECT\",\n      \"properties\": {\n        \"origin\": { \"type\": \"STRING\", \"nullable\": true },\n        \"destination\": { \"type\": \"STRING\", \"nullable\": true },\n        \"cargo\": { \"type\": \"STRING\", \"nullable\": true },\n        \"weight_kg\": { \"type\": \"NUMBER\", \"nullable\": true },\n        \"load_date\": { \"type\": \"STRING\", \"nullable\": true },\n        \"unload_date\": { \"type\": \"STRING\", \"nullable\": true },\n        \"customer_email\": { \"type\": \"STRING\", \"nullable\": true }\n      },\n      \"required\": [\n        \"origin\",\n        \"destination\",\n        \"cargo\",\n        \"weight_kg\",\n        \"load_date\",\n        \"unload_date\",\n        \"customer_email\"\n      ]\n    }\n  }\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        480,
+        -288
+      ],
+      "id": "52e74f5f-7602-4c99-b778-9f67cee17ffa",
+      "name": "HTTP Request",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "binaryToPropery",
+        "binaryPropertyName": "PDF_Request",
+        "destinationKey": "pdf_base64",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        256,
+        -288
+      ],
+      "id": "df934bb7-8c0b-4612-8066-61e350594979",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawText = $('HTTP Request').first().json.candidates?.[0]?.content?.parts?.[0]?.text || '';\nconst cleaned = rawText.replace(/```json|```/gi, '').trim();\n\nlet data;\ntry {\n  data = JSON.parse(cleaned);\n  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('not an object');\n} catch (e) {\n  return [{ json: { status: 'review', issues: ['invalid_ai_json'], raw: rawText } }];\n}\n\nconst norm = (v) =>\n  v === null || v === undefined ? '' : String(v).trim().toLowerCase().replace(/\\s+/g, ' ');\nconst isIso = (d) => /^\\d{4}-\\d{2}-\\d{2}$/.test(d);\n\nconst email = norm(data.customer_email);\nconst origin = norm(data.origin);\nconst destination = norm(data.destination);\nconst loadDate = norm(data.load_date);\nconst unloadDate = norm(data.unload_date);\nconst weight = norm(data.weight_kg) === '' ? null : Number(data.weight_kg);\n\nconst issues = [];\nlet forceReview = false;\n\nconst requiredFields = ['origin', 'destination', 'cargo', 'weight_kg', 'load_date', 'customer_email'];\nfor (const f of requiredFields) {\n  if (norm(data[f]) === '') {\n    issues.push(`missing ${f}`);\n    if (f === 'customer_email') forceReview = true;\n  }\n}\n\nif (weight !== null && (Number.isNaN(weight) || weight <= 0 || weight > 24000)) {\n  issues.push(weight > 24000 ? 'weight_kg above 24000' : 'invalid weight_kg');\n  forceReview = true;\n}\n\n// dates are compared as text, which is only correct for YYYY-MM-DD\nif ((loadDate && !isIso(loadDate)) || (unloadDate && !isIso(unloadDate))) {\n  issues.push('invalid date format');\n  forceReview = true;\n} else if (loadDate && unloadDate && unloadDate < loadDate) {\n  issues.push('unload_date is before load_date');\n  forceReview = true;\n}\n\n// duplicates: compare with saved rows; incomplete requests are skipped\nconst rows = $('Get_Rows').all().map((i) => i.json);\nconst isDup = Boolean(email && origin && destination && loadDate) &&\n  rows.some((r) =>\n    !['needs_info', 'waiting_client'].includes(norm(r.status)) &&\n    norm(r.customer_email) === email &&\n    norm(r.origin) === origin &&\n    norm(r.destination) === destination &&\n    norm(r.load_date) === loadDate);\n\nif (isDup) {\n  issues.push('possible duplicate');\n  forceReview = true;\n}\n\nlet status = 'ready';\nif (forceReview) {\n  status = 'review';\n} else if (issues.length > 0) {\n  status = 'needs_info';\n}\n\nreturn [{ json: { ...data, status, issues } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        912,
+        -288
+      ],
+      "id": "9c7fd4a0-8caf-4c0a-bbd8-118fe0b24fb7",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "ready",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "40bfd6ec-0110-4524-8241-0c71d24ab740"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ready"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "9f5a1cd3-c68e-4feb-9a33-c11dc9130a9c",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "needs_info",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "needs_info"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "002c4660-2b07-4db1-b4fc-8550db2aac0e",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "review",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "review"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        1136,
+        -320
+      ],
+      "id": "c7a13c7f-f487-4f4d-9be8-8562ee2c53be",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b27e6263-4b3a-49a3-9ba6-1279297a45c3",
+              "name": "route",
+              "value": "manual_review",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1360,
+        -96
+      ],
+      "id": "71f47db1-8fe6-4f1e-a7e0-9e2bce31b4fb",
+      "name": "Set_Review"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8a927dbc-1e7a-41c0-ade8-6b5b2015e334",
+              "name": "route",
+              "value": "ready_for_dispatch",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1360,
+        -480
+      ],
+      "id": "8eb955e7-c6be-42e5-a79c-3183682c7752",
+      "name": "Set_Ready"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "28b0afef-7b6b-4a5f-9d25-26b5131b61d1",
+              "name": "route",
+              "value": "request_missing_data",
+              "type": "string"
+            },
+            {
+              "id": "bcdac82a-2f2e-4fdc-bbee-255792c83d56",
+              "name": "request_id",
+              "value": "=REQ-{{ $now.toFormat('yyLLdd-HHmmss') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1360,
+        -288
+      ],
+      "id": "35c3dcbd-2f62-4fdb-ae02-7fef2f30e60b",
+      "name": "Set_Needs_Info"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "paper1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "document_id": "={{ $('On form submission').first().binary.PDF_Request.fileName }}",
+            "status": "={{ $json.status || $json.route }}",
+            "created_at": "={{ $now.toISO() }}",
+            "request_id": "={{ $json.request_id }}",
+            "origin": "={{ $json.origin }}",
+            "destination": "={{ $json.destination }}",
+            "weight_kg": "={{ $json.weight_kg }}",
+            "load_date": "={{ $json.load_date }}",
+            "customer_email": "={{ $json.customer_email }}",
+            "cargo": "={{ $json.cargo }}",
+            "unload_date": "={{ $json.unload_date }}",
+            "issues": "={{ ($json.issues || []).join(', ') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "document_id",
+              "displayName": "document_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "origin",
+              "displayName": "origin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "destination",
+              "displayName": "destination",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "cargo",
+              "displayName": "cargo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "weight_kg",
+              "displayName": "weight_kg",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "load_date",
+              "displayName": "load_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "unload_date",
+              "displayName": "unload_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "customer_email",
+              "displayName": "customer_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "issues",
+              "displayName": "issues",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1840,
+        -304
+      ],
+      "id": "8ebe59d1-d4d8-4b30-a057-78519dd02ffb",
+      "name": "Append row in sheet"
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "=[{{ $json.request_id }}] Missing information for your transport order",
+        "message": "=Hello,\n\nto process your transport order we still need:\n{{ $json.issues.map(i => '- ' + i.replace('missing ', '').replace('weight_kg', 'gross weight in kg').replace('load_date', 'loading date')).join('\\n') }}\n\nPlease reply to this e-mail and keep the subject unchanged.\n\nThank you",
+        "options": {
+          "sendTo": "you@example.com"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1504,
+        -368
+      ],
+      "id": "9a3a4967-355d-45a7-8b63-bb46fe4124d3",
+      "name": "Create a draft1"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        688,
+        -288
+      ],
+      "id": "7211d8dd-de32-4bf1-9616-e97577d30bbb",
+      "name": "Get_Rows",
+      "alwaysOutputData": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Get_Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Set_Ready",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set_Needs_Info",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set_Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set_Review": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set_Needs_Info": {
+      "main": [
+        [
+          {
+            "node": "Create a draft1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set_Ready": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a draft1": {
+      "main": [
+        []
+      ]
+    },
+    "Get_Rows": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "timezone": "Europe/Prague",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
